@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion, useMotionValue, animate } from "framer-motion";
 import { useStore } from "@/stores/useStore";
-
+//try
 export default function CustomCursor() {
     // Helper to get center
     const getCenter = () => ({
