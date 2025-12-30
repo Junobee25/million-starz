@@ -46,21 +46,31 @@ interface StoreState {
     isHoveringClickable: boolean;
     setIsHoveringClickable: (isHovering: boolean) => void;
 
-    // Teleportation
-    teleportTarget: [number, number, number] | null;
-    setTeleportTarget: (target: [number, number, number] | null) => void;
+    // Teleportation (Static)
+    teleportTarget: { position: [number, number, number]; viewDistance?: number } | null;
+    setTeleportTarget: (target: { position: [number, number, number]; viewDistance?: number } | null) => void;
+
+    // Camera Locking (Dynamic Planets)
+    lockTarget: string | null;
+    setLockTarget: (name: string | null) => void;
 
     // Actions
     purchaseStar: (starId: number, orderId: string) => Promise<void>;
     fetchStarInfo: (starId: number) => Promise<{ id: number; owner: User } | null>;
     fetchOwnedStars: (bounds?: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number; }) => Promise<void>;
     updateStarLink: (starId: number, linkUrl: string) => Promise<void>;
+
+    // Planet Registry for HUD Teleport
+    planetRefs: Record<string, React.MutableRefObject<THREE.Group | THREE.Mesh | null>>;
+    registerPlanet: (name: string, ref: React.MutableRefObject<THREE.Group | THREE.Mesh | null>) => void;
 }
 
 import { checkGoogleUser, registerGoogleUser, GoogleUserInfo } from '@/api/auth';
 import { purchaseStarApi } from '@/api/payment';
 import { getStarInfo, getOwnedStars } from '@/api/stars';
+
 import { getStarPosition } from '@/utils/starGenerator';
+import * as THREE from 'three';
 
 export const useStore = create<StoreState>((set, get) => ({
     selectedStar: null,
@@ -158,8 +168,12 @@ export const useStore = create<StoreState>((set, get) => ({
     },
 
     // Teleportation
+    // Teleportation
     teleportTarget: null,
-    setTeleportTarget: (target) => set({ teleportTarget: target }),
+    setTeleportTarget: (target) => set({ teleportTarget: target, lockTarget: null }), // Clear lock when teleporting static
+
+    lockTarget: null,
+    setLockTarget: (name) => set({ lockTarget: name, teleportTarget: null }), // Clear static target when locking
 
     purchaseStar: async (starId, orderId) => {
         const { currentUser, setPurchaseModalOpen } = get();
@@ -283,5 +297,11 @@ export const useStore = create<StoreState>((set, get) => ({
             console.error("Update Link Failed:", error);
             alert("Link update failed.");
         }
-    }
+    },
+
+    // Planet Registry
+    planetRefs: {},
+    registerPlanet: (name, ref) => set((state) => ({
+        planetRefs: { ...state.planetRefs, [name]: ref }
+    }))
 }));

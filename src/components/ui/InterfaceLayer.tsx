@@ -8,6 +8,7 @@ import { PayPalScriptProvider, PayPalButtons, FUNDING } from "@paypal/react-payp
 import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
 import { getStarPosition } from "@/utils/starGenerator";
 import LinkUpdateForm from "./LinkUpdateForm";
+import SolarSystemHUD from './SolarSystemHUD';
 import CustomCursor from "./CustomCursor";
 
 // Wrapper to provide Google OAuth Context
@@ -104,7 +105,10 @@ function InterfaceLayerContent() {
             currency: "USD",
             intent: "capture",
         }}>
-            <div className="absolute inset-0 pointer-events-none z-50 overflow-hidden">
+            <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4 sm:p-8">
+                {/* SolarSystemHUD moved inside the stack below */}
+
+                {/* Header: Logo, Title, Login */}
                 <AnimatePresence>
                     {isPurchaseModalOpen && selectedStar && (
                         <motion.div
@@ -113,7 +117,7 @@ function InterfaceLayerContent() {
                             exit={{ opacity: 0, scale: 0.9, pointerEvents: "none" }}
                             className="absolute inset-0 flex items-center justify-center p-4 pointer-events-auto bg-black/40 backdrop-blur-sm"
                         >
-                            <div className="bg-black/80 border border-white/20 p-8 rounded-2xl max-w-md w-full shadow-2xl backdrop-blur-md relative overflow-hidden">
+                            <div className="bg-black/80 border border-white/20 p-6 rounded-2xl max-w-sm w-full shadow-2xl backdrop-blur-md relative overflow-hidden">
                                 {/* Decorative background gradients */}
                                 <div className="absolute -top-10 -right-10 w-40 h-40 bg-purple-600/30 rounded-full blur-3xl"></div>
                                 <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-600/30 rounded-full blur-3xl"></div>
@@ -122,10 +126,10 @@ function InterfaceLayerContent() {
                                     onClick={() => setPurchaseModalOpen(false)}
                                     className="absolute top-4 right-4 text-white/50 hover:text-white transition-colors"
                                 >
-                                    <X size={24} />
+                                    <X size={20} />
                                 </button>
 
-                                <h2 className="text-3xl font-black text-white mb-1">STAR #{selectedStar.id}</h2>
+                                <h2 className="text-2xl font-black text-white mb-1">STAR #{selectedStar.id}</h2>
                                 <p className="text-white/50 text-sm mb-6 flex items-center gap-2">
                                     Coordinates: {selectedStar.position.map(n => Math.round(n)).join(", ")}
                                 </p>
@@ -316,12 +320,15 @@ function InterfaceLayerContent() {
                                                         </p>
                                                         <div className="w-full relative z-10">
                                                             {isPaymentProcessing && (
-                                                                <div className="absolute inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center rounded-lg">
-                                                                    <div className="w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                                                                <div className="absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center rounded-lg gap-4">
+                                                                    <div className="w-10 h-10 border-4 border-white/10 border-t-blue-500 rounded-full animate-spin shadow-[0_0_15px_rgba(59,130,246,0.5)]"></div>
+                                                                    <div className="text-center">
+                                                                        <p className="text-white font-bold animate-pulse">Processing Payment...</p>
+                                                                        <p className="text-white/40 text-xs mt-1">Please do not close this window</p>
+                                                                    </div>
                                                                 </div>
                                                             )}
                                                             <PayPalButtons
-                                                                fundingSource={FUNDING.CARD}
                                                                 style={{ layout: "vertical", shape: "rect", label: "pay" }}
                                                                 createOrder={(data, actions) => {
                                                                     setIsPaymentProcessing(true); // User clicked pay
@@ -372,19 +379,37 @@ function InterfaceLayerContent() {
 
                 {/* HUD / Overlay elements */}
 
-                <div className="absolute top-4 left-4 pointer-events-auto flex flex-col gap-2">
-                    <div className="bg-black/30 backdrop-blur-md border border-white/10 p-3 rounded-full flex items-center gap-3 px-6">
-                        <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                        <span className="text-white text-sm font-bold">
-                            {liveStarCount !== null ? liveStarCount.toLocaleString() : "..."} Stars Live
-                        </span>
+                {/* HUD Group 1: Top Left Stack (Capacity -> Coords -> Nav) */}
+                <div className="absolute top-4 left-4 pointer-events-auto flex flex-col gap-2 items-start z-[40]">
+                    {/* 1. Universe Capacity */}
+                    <div className="bg-black/40 backdrop-blur-md border border-white/10 p-3 rounded-xl flex items-center gap-3 px-4 shadow-xl w-60 justify-between">
+                        <div className="flex flex-col items-start">
+                            <span className="text-white/50 text-[9px] uppercase tracking-wider font-bold">Universe Capacity</span>
+                            <div className="flex items-baseline gap-1.5">
+                                <span className="text-white text-base font-bold font-mono">
+                                    {liveStarCount !== null ? liveStarCount.toLocaleString() : "..."}
+                                </span>
+                                <span className="text-white/40 text-[10px] font-mono">
+                                    / 1,000,000
+                                </span>
+                            </div>
+                        </div>
+                        <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse shadow-[0_0_8px_#22c55e]"></div>
                     </div>
 
-                    {/* Real-time Coordinates HUD */}
-                    <div className="bg-black/30 backdrop-blur-md border border-white/10 p-2 rounded-xl px-4">
-                        <span className="text-white/50 text-xs uppercase tracking-wider mr-2">POS</span>
-                        <span id="coordinates-hud" className="text-white font-mono text-sm">0, 0, 0</span>
+                    {/* 2. Coordinates */}
+                    <div className="bg-black/40 backdrop-blur-md border border-white/10 p-2 rounded-xl px-4 shadow-xl w-60 flex justify-between items-center">
+                        <span className="text-white/30 text-[10px] uppercase tracking-wider">POS</span>
+                        <span id="coordinates-hud" className="text-white/80 font-mono text-xs">0, 0, 0</span>
                     </div>
+
+                    {/* 3. Solar System Nav (Imported Component) */}
+                    <SolarSystemHUD />
+                </div>
+
+                {/* HUD Group 2: Bottom Left (Search) */}
+                <div className="absolute bottom-4 left-4 pointer-events-auto z-[40]">
+                    <CoordinateSearchInline />
                 </div>
 
                 {/* My Stars Button (Top Right) */}
@@ -394,7 +419,7 @@ function InterfaceLayerContent() {
                     </div>
                 )}
 
-                <CoordinateSearch />
+                {/* CoordinateSearch removed (integrated inline) */}
 
                 {/* Nickname Signup Modal */}
                 <AnimatePresence>
@@ -402,6 +427,12 @@ function InterfaceLayerContent() {
                         <NicknameModal />
                     )}
                 </AnimatePresence>
+                {/* Credits / Copyright */}
+                <div className="absolute bottom-2 right-4 pointer-events-auto z-[30]">
+                    <p className="text-[10px] text-white/20 hover:text-white/50 transition-colors cursor-help" title="Textures derived from NASA imagery via Three.js examples">
+                        Assets courtesy of NASA & mrdoob/three.js
+                    </p>
+                </div>
             </div>
         </PayPalScriptProvider>
     );
@@ -563,7 +594,7 @@ function NicknameModal() {
     )
 }
 
-function CoordinateSearch() {
+function CoordinateSearchInline() {
     const setTeleportTarget = useStore((state) => state.setTeleportTarget);
     const [input, setInput] = useState("");
 
@@ -577,7 +608,7 @@ function CoordinateSearch() {
                 if (starId >= 0 && starId < 1000000) {
                     const pos = getStarPosition(starId);
                     console.log(`Teleporting to Star #${starId} at`, pos);
-                    setTeleportTarget(pos);
+                    setTeleportTarget({ position: pos });
                     setInput("");
                     return;
                 } else {
@@ -588,7 +619,7 @@ function CoordinateSearch() {
 
             const coords = input.split(",").map(n => parseFloat(n.trim()));
             if (coords.length === 3 && coords.every(n => !isNaN(n))) {
-                setTeleportTarget(coords as [number, number, number]);
+                setTeleportTarget({ position: coords as [number, number, number] });
                 setInput("");
             } else {
                 alert("Invalid format. Use 'ID' or 'x, y, z'");
@@ -599,21 +630,19 @@ function CoordinateSearch() {
     };
 
     return (
-        <div className="absolute bottom-4 left-4 pointer-events-auto">
-            <form onSubmit={handleSearch} className="flex items-center gap-2 bg-black/50 backdrop-blur-md border border-white/10 p-2 rounded-xl">
-                <span className="text-white/50 pl-2">SEARCH:</span>
-                <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder="ID or x, y, z"
-                    className="bg-transparent text-white w-32 outline-none font-mono text-sm"
-                />
-                <button type="submit" className="bg-white/10 hover:bg-white/20 text-white p-2 rounded-lg transition-colors">
-                    <Search size={14} />
-                </button>
-            </form>
-        </div>
+        <form onSubmit={handleSearch} className="flex items-center gap-2 bg-black/40 backdrop-blur-md border border-white/10 p-2 rounded-xl shadow-xl">
+            <span className="text-white/50 pl-2 text-[10px] uppercase font-bold">Search</span>
+            <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="ID or x, y, z"
+                className="bg-transparent text-white w-28 outline-none font-mono text-xs placeholder:text-white/20"
+            />
+            <button type="submit" className="bg-white/10 hover:bg-white/20 text-white p-1.5 rounded-lg transition-colors">
+                <Search size={12} />
+            </button>
+        </form>
     );
 }
 
@@ -636,7 +665,7 @@ function MyStarButton() {
             if (star) {
                 import("@/utils/starGenerator").then(({ getStarPosition }) => {
                     const pos = getStarPosition(star.id);
-                    setTeleportTarget(pos);
+                    setTeleportTarget({ position: pos });
 
                     setSelectedStar({
                         id: star.id,

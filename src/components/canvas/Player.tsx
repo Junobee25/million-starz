@@ -62,29 +62,34 @@ export default function Player() {
     useEffect(() => {
         // Random Initialization
         // We set random position only once on mount (if no target set yet)
-        const range = 15000;
-        const x = (Math.random() - 0.5) * range;
-        const y = (Math.random() - 0.5) * range;
-        const z = (Math.random() - 0.5) * range;
+        // const range = 15000;
+        // const x = (Math.random() - 0.5) * range;
+        // const y = (Math.random() - 0.5) * range;
+        // const z = (Math.random() - 0.5) * range;
 
-        camera.position.set(x, y, z);
-        // Look at origin initially to orient somewhat sensibly
+        // FIXED SPAWN FOR SUN DEMO
+        camera.position.set(0, 0, 1000);
         camera.lookAt(0, 0, 0);
     }, []); // Run once on mount
 
     useEffect(() => {
         if (teleportTarget) {
             // Calculate viewing position (Offset from star towards origin)
-            const starPos = new THREE.Vector3(...teleportTarget);
-            const VIEWING_DISTANCE = 20;
+            const starPos = new THREE.Vector3(...teleportTarget.position);
+            const VIEWING_DISTANCE = teleportTarget.viewDistance || 20;
 
             // Direction from Star to Origin (simply -StarPos)
-            // We want to be at StarPos + (Direction * Distance)
-            // But actually we want to be *between* aim and star usually, or just "back" from the star relative to origin
-            const directionToOrigin = starPos.clone().negate().normalize();
+            let directionToOrigin = starPos.clone().negate();
+
+            // Handle Case: Target is at Origin (0,0,0) - e.g. Sun
+            if (directionToOrigin.lengthSq() === 0) {
+                // Default to facing 'forward' relative to Z axis spawn
+                directionToOrigin = new THREE.Vector3(0, 0, 1);
+            } else {
+                directionToOrigin.normalize();
+            }
 
             // New Position = StarPos + (Direction * Distance)
-            // This places us 20 units "closer to origin" than the star
             const newPos = starPos.clone().add(directionToOrigin.multiplyScalar(VIEWING_DISTANCE));
 
             camera.position.copy(newPos);
@@ -96,8 +101,14 @@ export default function Player() {
         }
     }, [teleportTarget, camera, setTeleportTarget]);
 
+    // Lock Logic
+    const lockTarget = useStore((state) => state.lockTarget);
+    const setLockTarget = useStore((state) => state.setLockTarget);
+    const planetRefs = useStore((state) => state.planetRefs);
+    const isLockedRef = useRef(false);
+
     useFrame((state, delta) => {
-        // Calculate movement direction relative to camera
+        // 1. Handle Input Movement
         direction.current.set(0, 0, 0);
 
         if (movement.forward) direction.current.z -= 1;
@@ -107,19 +118,58 @@ export default function Player() {
         if (movement.up) direction.current.y += 1;
         if (movement.down) direction.current.y -= 1;
 
-        // Apply rotation to direction vector (except Up/Down usually, but for space flight full 3D is okay)
-        // If we want "True" space flight, we move in the direction we look.
-        // If we want "FPS" walking, we project on XZ plane.
-
-        // Let's go with Space Flight: Move relative to camera orientation.
-        // Convert local direction to world direction based on camera
-        direction.current.applyQuaternion(camera.quaternion);
-
-        // Normalize if strictly direction, but applying quaternion does that if input is normalized.
-        // But our input (1, 1, 1) length > 1, so normalize first if we want constant speed.
+        // If user inputs movement, break the lock
         if (direction.current.lengthSq() > 0) {
-            direction.current.normalize().multiplyScalar(SPEED * delta);
-            camera.position.add(direction.current);
+            if (lockTarget) {
+                setLockTarget(null);
+                isLockedRef.current = false;
+            }
+        }
+
+        // 2. Application of Movement or Lock
+        if (lockTarget && planetRefs[lockTarget]?.current) {
+            // LOCK MODE: Follow the target
+            const targetMesh = planetRefs[lockTarget].current;
+            const targetPos = new THREE.Vector3();
+            targetMesh.getWorldPosition(targetPos);
+
+            // We need to maintain a relative offset
+            // Ideally, when we first lock, we calculate 'desired offset'
+            // For now, let's just snap to a "Chase View" if far away, or maintain relative if close?
+            // Simple approach: Snap to [TargetPos + Offset] every frame
+            // Let's use a dynamic offset based on planet size? 
+            // We don't have size here easily.
+            // Let's just create a 'Chase Camera' vector: Target + (0, 50, 400) relative to something?
+            // BETTER: smooth lerp to target position?
+
+            // To prevent jitter, we just follow directly.
+            // But we can't be INSIDE it.
+            // If we just locked (first frame), we teleport?
+            // Let's assume the previous 'teleport' logic placed us nearby.
+            // Now we just add the *delta* of the planet's movement to our camera.
+
+            // Actually, simpler:
+            // Camera position = Planet Position + Fixed Offset Vector
+            // But what offset? The current distance vector!
+
+            // Store previous planet pos to calculate delta
+            if (!targetMesh.userData.lastPos) {
+                targetMesh.userData.lastPos = targetPos.clone();
+            }
+
+            const lastPos = targetMesh.userData.lastPos as THREE.Vector3;
+            const deltaMove = targetPos.clone().sub(lastPos);
+
+            camera.position.add(deltaMove);
+            targetMesh.userData.lastPos.copy(targetPos);
+
+        } else {
+            // FREE FLIGHT
+            direction.current.applyQuaternion(camera.quaternion);
+            if (direction.current.lengthSq() > 0) {
+                direction.current.normalize().multiplyScalar(SPEED * delta);
+                camera.position.add(direction.current);
+            }
         }
 
         // Real-time Coordinate Update (Direct DOM manipulation for performance)

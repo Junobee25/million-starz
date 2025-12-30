@@ -142,13 +142,13 @@ export default function StarField({ count }: StarFieldProps) {
                     />
                 </bufferGeometry>
                 <pointsMaterial
-                    size={4} // Increased size for better raycasting hit detection
+                    size={6.0} // Balanced size
                     vertexColors
                     sizeAttenuation={true}
                     depthWrite={false}
                     blending={THREE.AdditiveBlending}
                     transparent={true}
-                    opacity={0.8}
+                    opacity={1.0} // Max opacity
                 />
             </points>
             {Object.entries(ownedStars).map(([indexStr, user]) => {

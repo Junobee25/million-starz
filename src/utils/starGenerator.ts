@@ -67,9 +67,19 @@ export function getStarPosition(index: number): [number, number, number] {
         return seed / LCG_MODULUS;
     }
 
-    const x = (random() - 0.5) * 15000;
-    const y = (random() - 0.5) * 15000;
-    const z = (random() - 0.5) * 15000;
+    let x = (random() - 0.5) * 15000;
+    let y = (random() - 0.5) * 15000;
+    let z = (random() - 0.5) * 15000;
+
+    // SAFE ZONE for Sun
+    const distSq = x * x + y * y + z * z;
+    if (distSq < 800 * 800) {
+        const dist = Math.sqrt(distSq);
+        const scale = 800 / (dist || 1);
+        x *= scale;
+        y *= scale;
+        z *= scale;
+    }
     // The 4th call was for color, we don't need it for position but we must consume it if we were continuing.
     // But since we just return here, it doesn't matter.
     // wait, if we use this function to generate ALL stars in a loop, we wouldn't use this function.
@@ -95,9 +105,21 @@ export function generateStarField(count: number) {
     };
 
     for (let i = 0; i < count; i++) {
-        const x = (random() - 0.5) * 15000;
-        const y = (random() - 0.5) * 15000;
-        const z = (random() - 0.5) * 15000;
+        let x = (random() - 0.5) * 15000;
+        let y = (random() - 0.5) * 15000;
+        let z = (random() - 0.5) * 15000;
+
+        // SAFE ZONE for Sun (Radius 800)
+        // If star is generated inside the sun, push it out
+        const distSq = x * x + y * y + z * z;
+        if (distSq < 800 * 800) {
+            const dist = Math.sqrt(distSq);
+            // Avoid divide by zero if exactly 0 (unlikely)
+            const scale = 800 / (dist || 1);
+            x *= scale;
+            y *= scale;
+            z *= scale;
+        }
 
         positions[i * 3] = x;
         positions[i * 3 + 1] = y;
